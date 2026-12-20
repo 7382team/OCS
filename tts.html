@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>跑單人生：回合制送餐測試版</title>
+<meta name="claude:search" content="外送員回合制送餐小遊戲測試版：8×8 街道地圖，店家位置固定、各有個性（出餐快慢、穩不穩定、單價高低），點單子看送餐點、出餐進度和限時。用左轉、前進、右轉排好路線再確認騎過去，不能迴轉，一天 80 步；餐沒好可以等或先走，手上最多兩單，遲到可能被差評扣錢。收工後選晚上去小吃部一節或兩節，玩 10 天；附自動跑、測試設定和 100 天模擬。">
+<style>:root{--bg:#13201b;--panel:#101b17;--felt:#1b2e26;--felt2:#223a30;--line:#2f4a3e;--ink:#f3efe4;--dim:#a9b8ad;--gold:#f2c14e;--money:#5fe08a;--blue:#2c6bd6;--orange:#ff7a1a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:disabled{cursor:default}
+#app{max-width:520px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header{flex:none;background:var(--panel);border-bottom:1px solid var(--line);padding:calc(6px + env(safe-area-inset-top)) 10px 6px;display:flex;flex-direction:column;gap:6px}
+.hrow{display:flex;align-items:center;gap:8px}
+.day{font-weight:900;white-space:nowrap}
+.sbar{flex:1;height:24px;border-radius:12px;background:#0a1310;border:1px solid var(--line);position:relative;overflow:hidden}
+.sbar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#3d7bff,#5fa0ff);transition:width .2s}
+.sbar.low i{background:linear-gradient(90deg,#e0443a,#ff8a5c)}
+.sbar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;text-shadow:0 1px 2px #000a}
+.money{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.money b{font-size:20px;color:var(--money);font-variant-numeric:tabular-nums}
+.money small{font-size:12px;color:var(--dim)}
+.mbar{flex:1;height:8px;border-radius:4px;background:#0a1310;border:1px solid var(--line);position:relative;overflow:hidden}
+.mbar i{position:absolute;left:0;top:0;bottom:0;background:var(--money);transition:width .3s}
+.mbar s{position:absolute;top:0;bottom:0;width:2px;background:#ffffff66}
+.mbar.hit i{background:var(--gold)}
+.ibtn{flex:none;width:36px;height:36px;border-radius:10px;background:var(--felt2);border:1px solid var(--line);font-size:16px}
+.tog{flex:none;height:34px;padding:0 10px;border-radius:10px;background:var(--felt2);border:1px solid var(--line);font-size:13px;font-weight:800;white-space:nowrap}
+.tog.on{background:#2c5bd6;border-color:#5f8cff}
+#stage{position:relative;flex:1 1 auto;min-height:150px;background:#7f8f7a;touch-action:manipulation;overflow:hidden}
+#cv{display:block;position:absolute;left:0;top:0}
+#toasts{position:absolute;left:0;right:0;top:8px;display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none}
+#toasts div{background:#101b17ee;border:1px solid var(--line);border-radius:14px;padding:4px 12px;font-size:13px;font-weight:800;animation:tin .2s ease-out}
+#toasts div.bad{border-color:#e0443a;color:#ffd0d0}
+#toasts div.good{border-color:var(--money);color:#c9ffd9}
+@keyframes tin{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}
+#chips{flex:none;display:flex;gap:6px;overflow-x:auto;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--line);scrollbar-width:none;min-height:46px}
+#chips::-webkit-scrollbar{display:none}
+.chip{flex:none;display:flex;align-items:center;gap:4px;height:34px;padding:0 10px;border-radius:17px;background:var(--felt2);border:2px solid var(--line);font-size:13px;font-weight:800;white-space:nowrap}
+.chip .p{color:var(--money)}
+.chip .l{font-size:11px;color:var(--dim)}
+.chip.sel{border-color:var(--orange);background:#3a2a1a}
+.chip.green{box-shadow:inset 0 -3px 0 #2fb35a}.chip.red{box-shadow:inset 0 -3px 0 #e0443a}.chip.gray{box-shadow:inset 0 -3px 0 #8d9096}
+.chip.none{color:var(--dim);border-style:dashed}
+#card{flex:none;background:var(--felt);padding:7px 12px;min-height:84px;display:flex;flex-direction:column;gap:3px;border-bottom:1px solid var(--line)}
+#card .c1{display:flex;align-items:center;gap:6px;font-weight:900;font-size:16px}
+#card .c1 .p{margin-left:auto;color:var(--money);font-size:20px}
+#card .tags{display:flex;gap:4px;flex-wrap:wrap}
+#card .tag{font-size:11px;background:#0f1a15;border:1px solid var(--line);border-radius:6px;padding:0 5px;color:#dfe8e2}
+#card .c2{font-size:12.5px;color:var(--dim)}
+#card .c2 b{color:var(--ink)}
+#card .c3{display:flex;align-items:center;gap:10px;margin-top:2px}
+#card .life{flex:1;font-size:12px}
+#card .warn{color:#ffb38a;font-weight:800}
+#card .hold{font-size:13px;display:flex;justify-content:space-between;gap:6px}
+#card .hold .r{color:var(--dim);font-size:12px;text-align:right}
+#card .stop{color:var(--gold);font-weight:900;font-size:13px}
+.acc{height:42px;min-width:92px;padding:0 14px;border-radius:12px;background:var(--gold);color:#241a00;font-weight:900;font-size:16px}
+.acc:disabled{background:#2f4a3e;color:#7f9488;font-size:13px}
+#ctrl{flex:none;padding:7px 10px 4px;display:flex;flex-direction:column;gap:6px}
+.dirs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.dir{height:58px;border-radius:14px;background:#1f5a3a;border:2px solid #3fb36f;color:#d9ffe6;font-size:15px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.dir span{font-size:24px}
+.dir:disabled{background:#1b2a23;border-color:#2a3d34;color:#5d7066}
+.row2{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px}
+.btn{height:44px;border-radius:12px;background:var(--felt2);border:1px solid var(--line);font-weight:800}
+.btn.pri{background:var(--gold);border-color:var(--gold);color:#241a00}
+.btn.red{background:#5a2626;border-color:#7a3434;color:#ffd0d0}
+.btn:disabled{opacity:.4}
+.stopbox{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px}
+#bars{flex:none;display:block;width:100%;height:46px;padding:0 6px;margin-bottom:env(safe-area-inset-bottom)}
+@media (max-height:740px){#bars{display:none}#ctrl{padding-bottom:calc(6px + env(safe-area-inset-bottom))}}
+@media (max-height:640px){.dir{height:48px}.btn{height:40px}#card{min-height:70px}}
+#modal{position:fixed;inset:0;z-index:50;background:#000b;display:flex;align-items:flex-start;justify-content:center;padding:8px 8px calc(24px + env(safe-area-inset-bottom));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+#modal[hidden]{display:none}
+.mbox{width:100%;max-width:520px;background:var(--felt);border:1px solid var(--line);border-radius:18px;padding:0 16px 16px;margin:auto 0}
+.mhead{position:sticky;top:-8px;z-index:3;background:var(--felt);display:flex;align-items:center;gap:8px;padding:12px 0 8px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.mhead h3{flex:1;margin:0}
+.mhead .btn{flex:none;height:40px;padding:0 16px}
+.mhead .x{flex:none;width:40px;height:40px;border-radius:10px;background:var(--felt2);border:1px solid var(--line);font-size:18px}
+.mbox h3{margin:0 0 6px;font-size:19px}
+.mbox p{margin:6px 0}
+.mbox .big{font-size:36px;font-weight:900;color:var(--money)}
+.mbox .row{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.mbox .row span:last-child{font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:12.5px;color:var(--dim)}
+.btnrow{display:flex;gap:8px;margin-top:12px}
+.btnrow .btn{flex:1}
+.nights{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+.night{border-radius:14px;border:2px solid var(--line);background:var(--felt2);padding:10px 6px;font-weight:900;display:flex;flex-direction:column;align-items:center;gap:2px}
+.night small{font-size:12px;color:var(--dim);font-weight:700}
+.night.two{border-color:var(--gold)}
+.night:disabled{opacity:.35}
+.set{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;margin:8px 0}
+.set label{font-size:13.5px}
+.set input{width:84px;height:36px;border-radius:9px;border:1px solid var(--line);background:#0f1a15;color:var(--ink);font:inherit;text-align:center}
+.tg{font-size:10.5px;border-radius:5px;padding:0 5px;margin-left:5px;vertical-align:1px;font-weight:800}
+.tg.fix{background:#2f5a43;color:#bff0d0}.tg.sug{background:#5a4a1e;color:#ffe2a0}
+.bars{display:flex;align-items:flex-end;gap:2px;height:70px;margin-top:8px;border-bottom:1px solid var(--line)}
+.bars i{flex:1;background:var(--gold);border-radius:3px 3px 0 0;min-height:1px}
+.bars i.lo{background:#7f9488}
+ol{padding-left:18px;margin:6px 0}ol li{margin:3px 0}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="hrow">
+      <div class="day" id="hDay">第 1 天</div>
+      <div class="sbar" id="sbar"><i id="sfill"></i><span id="stxt">剩 80 步</span></div>
+      <button class="ibtn" id="bRule" title="規則">📖</button>
+      <button class="ibtn" id="bSet" title="測試設定">⚙</button>
+    </div>
+    <div class="hrow">
+      <div class="money"><b id="hMoney">$0</b><small id="hWallet">存款 $0</small></div>
+      <div class="mbar"><i id="mfill"></i><s style="left:50%"></s></div>
+      <button class="tog" id="bAuto">🤖 自動跑</button>
+    </div>
+  </header>
+  <div id="stage"><canvas id="cv"></canvas><div id="toasts"></div></div>
+  <div id="chips"></div>
+  <div id="card"></div>
+  <div id="ctrl"></div>
+  <svg id="bars" viewBox="0 0 400 60" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+    <path d="M10 46 Q60 22 150 30 L250 30 Q340 22 390 46" fill="none" stroke="#2b2b2b" stroke-width="10" stroke-linecap="round"/>
+    <rect x="2" y="38" width="44" height="18" rx="8" fill="#1a1a1a"/><rect x="354" y="38" width="44" height="18" rx="8" fill="#1a1a1a"/>
+    <path d="M150 30 L170 58 M250 30 L230 58" stroke="#2b2b2b" stroke-width="8" stroke-linecap="round"/>
+    <rect x="172" y="36" width="56" height="22" rx="5" fill="#3a3a3a"/><circle cx="200" cy="47" r="6" fill="#5a5a5a"/>
+    <path d="M44 30 L30 6 M356 30 L370 6" stroke="#2b2b2b" stroke-width="4"/><ellipse cx="28" cy="6" rx="12" ry="6" fill="#3a3a3a"/><ellipse cx="372" cy="6" rx="12" ry="6" fill="#3a3a3a"/>
+  </svg>
+  <div id="modal" hidden><div class="mbox" id="mbox"></div></div>
+</div>
+<script>/* 跑單人生 — 回合制送餐測試版：核心邏輯（不碰 DOM，可在 node 跑模擬） */
+(function (G) {
+'use strict';
+
+const DEFAULT_CFG = {
+  steps: 80,            // 定案：一天固定 80 步（約 4 小時）
+  maxOpen: 6,           // 地圖上同時最多幾張單
+  maxHold: 2,           // 定案：手上最多 2 單
+  base: 42,             // 每單底價：調到一般玩法約七成天數過 $1000
+  perStep: 19,          // 送餐距離每一步加價：遠的單錢多
+  spawn: 0.35,          // 每走一步，冒出新單的機率
+  lifeMin: 8, lifeMax: 14,   // 單在地圖上能留幾步
+  buffer: 2,            // 限時＝最短步數＋出餐＋緩衝
+  lateRate: 0.15,       // 定案（先這樣）：每遲到一步，差評機率 +15%
+  latePenalty: 0.3,     // 定案（先這樣）：差評扣三成
+  eventMult: 1,         // 事件頻率倍率
+  nightCost: 500,       // 定案：一節 $500
+  days: 10,             // 定案：玩 10 天
+};
+
+/* ---------- 地圖：8×8 個路口，沒有死巷（不能迴轉，死巷會卡死） ---------- */
+const N = 8, NS = N * N;
+const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];     // 0 北 1 東 2 南 3 西
+const TURN = { L: -1, F: 0, R: 1 };
+const nid = (x, y) => y * N + x;
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function buildMap() {
+  const R = mulberry32(7382);
+  const segs = [], segAt = Array.from({ length: NS }, () => [-1, -1, -1, -1]);
+  const addSeg = (a, b, h) => { const id = segs.length; segs.push({ id, a, b, h }); segAt[a][h] = id; segAt[b][(h + 2) % 4] = id; };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (x < N - 1) addSeg(nid(x, y), nid(x + 1, y), 1);
+    if (y < N - 1) addSeg(nid(x, y), nid(x, y + 1), 2);
+  }
+  const removed = new Set();
+  const deg = n => segAt[n].filter(s => s >= 0 && !removed.has(s)).length;
+  // 打掉幾段內部的路，做出 T 字路口（每個路口至少留 2 條路），並確認從任何位置、任何方向都到得了每一條街
+  const cand = segs.filter(s => { const ax = s.a % N, ay = Math.floor(s.a / N), bx = s.b % N, by = Math.floor(s.b / N); return ax > 0 && ay > 0 && bx < N - 1 && by < N - 1; }).map(s => s.id);
+  for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
+  const target = 7;
+  for (const sid of cand) {
+    if (removed.size >= target) break;
+    const s = segs[sid];
+    removed.add(sid);
+    if (deg(s.a) < 2 || deg(s.b) < 2 || deg(s.a) + deg(s.b) < 5 || !allReachable(segs, segAt, removed)) removed.delete(sid);
+  }
+  return { segs, segAt, removed };
+}
+function liveSeg(M, n, h) { const s = M.segAt[n][h]; return s >= 0 && !M.removed.has(s) ? s : -1; }
+function allReachable(segs, segAt, removed) {
+  const M = { segs, segAt, removed };
+  const live = segs.filter(s => !removed.has(s.id));
+  for (let n = 0; n < NS; n++) for (let h = 0; h < 4; h++) {
+    const seen = new Set(), st = [n * 4 + h], hit = new Set(); seen.add(n * 4 + h);
+    while (st.length) {
+      const u = st.pop(), un = u >> 2, uh = u & 3;
+      for (const t of [-1, 0, 1]) { const nh = (uh + t + 4) % 4, s = liveSeg(M, un, nh); if (s < 0) continue; hit.add(s); const v = otherEnd(segs[s], un) * 4 + nh; if (!seen.has(v)) { seen.add(v); st.push(v); } }
+    }
+    if (hit.size < live.length) return false;
+  }
+  return true;
+}
+const otherEnd = (s, n) => s.a === n ? s.b : s.a;
+const M = buildMap();
+const SEGS = M.segs.length, LIVE = M.segs.filter(s => !M.removed.has(s.id)).map(s => s.id);
+
+// 每個狀態（路口×面向）到每一條街（兩個進入方向）的最少步數
+const DE = new Int16Array(NS * 4 * SEGS * 2).fill(999);
+const dirIdx = (s, from) => (s.a === from ? 0 : 1);
+for (let s0 = 0; s0 < NS * 4; s0++) {
+  const dist = new Int16Array(NS * 4).fill(-1); dist[s0] = 0; const q = [s0];
+  for (let qi = 0; qi < q.length; qi++) {
+    const u = q[qi], un = u >> 2, uh = u & 3;
+    for (const t of [-1, 0, 1]) {
+      const nh = (uh + t + 4) % 4, sid = liveSeg(M, un, nh); if (sid < 0) continue;
+      const k = (s0 * SEGS + sid) * 2 + dirIdx(M.segs[sid], un);
+      if (DE[k] > dist[u] + 1) DE[k] = dist[u] + 1;
+      const v = otherEnd(M.segs[sid], un) * 4 + nh;
+      if (dist[v] < 0) { dist[v] = dist[u] + 1; q.push(v); }
+    }
+  }
+}
+const de = (st, sid, d) => DE[(st * SEGS + sid) * 2 + d];
+const exitState = (sid, d) => { const s = M.segs[sid]; return d === 0 ? s.b * 4 + s.h : s.a * 4 + (s.h + 2) % 4; };
+function pathMoves(st, sid, d) {          // 從狀態 st 走到「以 d 方向進入 sid」的步驟（L/F/R）
+  const par = new Map(); par.set(st, null); const q = [st];
+  for (let qi = 0; qi < q.length; qi++) {
+    const u = q[qi], un = u >> 2, uh = u & 3;
+    for (const t of [-1, 0, 1]) {
+      const nh = (uh + t + 4) % 4, s2 = liveSeg(M, un, nh); if (s2 < 0) continue;
+      const mv = t === -1 ? 'L' : t === 0 ? 'F' : 'R';
+      if (s2 === sid && dirIdx(M.segs[s2], un) === d) {
+        const out = [mv]; let c = u; while (par.get(c)) { out.unshift(par.get(c).mv); c = par.get(c).p; } return out;
+      }
+      const v = otherEnd(M.segs[s2], un) * 4 + nh;
+      if (!par.has(v)) { par.set(v, { p: u, mv }); q.push(v); }
+    }
+  }
+  return null;
+}
+const bestEnter = (st, sid) => { const a = de(st, sid, 0), b = de(st, sid, 1); return a <= b ? { d: 0, n: a } : { d: 1, n: b }; };
+
+/* ---------- 店家（位置固定） ---------- */
+const SHOPS = [
+  { key: 'chick', emoji: '🍗', name: '阿忠雞排', prep: [1, 2], tags: ['⚡ 出餐快', '💲 便宜'], priceMod: 0.85, w: 1.5 },
+  { key: 'noodle', emoji: '🍜', name: '老張牛肉麵', prep: [3, 3], tags: ['🎯 很穩'], priceMod: 1.0, w: 1 },
+  { key: 'tea', emoji: '🧋', name: '好運手搖飲', prep: [1, 2], extra: { p: 0.3, add: 1 }, tags: ['⚡ 快', '🧊 常臨時加料'], priceMod: 0.9, w: 1.4 },
+  { key: 'bento', emoji: '🍱', name: '三姊便當', prep: [2, 2], late: { after: 40, add: 3 }, tags: ['🕐 前段快、後段忙'], priceMod: 1.0, w: 1.1 },
+  { key: 'pot', emoji: '🍲', name: '福記火鍋', prep: [5, 7], far: true, tags: ['🐢 很慢', '💰 單價高', '🛵 常送遠'], priceMod: 1.3, w: 0.8 },
+  { key: 'sushi', emoji: '🍣', name: '小林壽司', prep: [1, 6], tags: ['🎲 不穩定'], priceMod: 1.1, w: 0.9 },
+  { key: 'fried', emoji: '🍢', name: '夜貓鹹酥雞', prep: [2, 3], late: { after: 60, add: 3 }, tags: ['🌙 越晚越慢'], priceMod: 1.0, w: 1.1 },
+  { key: 'pizza', emoji: '🍕', name: '二哥披薩', prep: [4, 4], tags: ['⏱ 準時：早到一定要等'], priceMod: 1.1, w: 0.9 },
+  { key: 'coffee', emoji: '☕', name: '轉角咖啡', prep: [1, 1], office: { p: 0.45, lo: 1, hi: 2 }, tags: ['⚡ 很快', '🏢 常送辦公大樓'], priceMod: 0.95, w: 1 },
+];
+// 固定位置：分散在地圖上，小吃部也有固定的街
+const SHOP_SEGS = (() => {
+  const R = mulberry32(99), picked = [], segXY = s => { const a = M.segs[s]; return [((a.a % N) + (a.b % N)) / 2, (Math.floor(a.a / N) + Math.floor(a.b / N)) / 2]; };
+  const pool = LIVE.slice();
+  for (const gap of [2.5, 2.2, 2, 1.8, 1.5]) {
+    picked.length = 0;
+    let guard = 0;
+    while (picked.length < SHOPS.length + 1 && guard++ < 20000) {
+      const s = pool[Math.floor(R() * pool.length)], [x, y] = segXY(s);
+      if (x < 0.5 || y < 0.5 || x > N - 1.5 || y > N - 1.5) continue;
+      if (picked.some(p => { const [px, py] = segXY(p); return Math.abs(px - x) + Math.abs(py - y) < gap; })) continue;
+      picked.push(s);
+    }
+    if (picked.length === SHOPS.length + 1) break;
+  }
+  return picked;
+})();
+SHOPS.forEach((s, i) => { s.seg = SHOP_SEGS[i]; s.i = i; });
+const BAR_SEG = SHOP_SEGS[SHOPS.length];        // 小吃部（裝飾，故事用）
+const SHOP_BY_SEG = new Map(SHOPS.map(s => [s.seg, s]));
+
+/* ======================================================================== */
+function Game(cfgIn, seed) {
+  const cfg = Object.assign({}, DEFAULT_CFG, cfgIn || {});
+  const R = mulberry32(seed == null ? (Date.now() ^ 0x5bd1e995) : seed);
+  const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
+  const round5 = v => Math.round(v / 5) * 5;
+  let S = null, uid = 1;
+  const RUN = { day: 0, wallet: 0, nights: [], hist: [] };
+
+  function log(msg, kind) { S.log.unshift({ msg, kind: kind || '' }); if (S.log.length > 40) S.log.length = 40; }
+  function emit(e) { S.ev.push(e); }
+
+  function newDay() {
+    RUN.day++;
+    let node, h, g = 0;
+    do { node = Math.floor(R() * NS); h = Math.floor(R() * 4); g++; } while (g < 100 && [-1, 0, 1].every(t => liveSeg(M, node, (h + t + 4) % 4) < 0));
+    S = { day: RUN.day, step: 0, node, h, mid: null, income: 0, open: [], hold: [], done: [], failed: [], gone: 0,
+          late: 0, bad: 0, waits: 0, events: { traffic: 0, noans: 0, office: 0 }, over: false, log: [], ev: [] };
+    for (let i = 0; i < 4; i++) spawnOrder();
+    log(`🌅 第 ${S.day} 天開工`);
+    return S;
+  }
+
+  /* ---------- 訂單 ---------- */
+  function prepRange(shop, step) {
+    let [lo, hi] = shop.prep;
+    if (shop.late && step >= shop.late.after) { lo += shop.late.add; hi += shop.late.add; }
+    if (shop.extra) hi += shop.extra.add;
+    return [lo, hi];
+  }
+  function spawnOrder() {
+    if (S.open.length >= cfg.maxOpen) return null;
+    const busy = new Set(S.open.map(o => o.shop.i));
+    const free = SHOPS.filter(s => !busy.has(s.i));
+    if (!free.length) return null;
+    let tot = free.reduce((a, s) => a + s.w, 0), x = R() * tot, shop = free[free.length - 1];
+    for (const s of free) { x -= s.w; if (x <= 0) { shop = s; break; } }
+    // 客人：任何不是店家的街，離店家 2–9 步；近的多、遠的少（火鍋常送遠）
+    const cands = [];
+    for (const sid of LIVE) {
+      if (SHOP_BY_SEG.has(sid) || sid === BAR_SEG) continue;
+      const n = tripSteps(shop.seg, sid);
+      if (n < 2 || n > 9) continue;
+      cands.push([sid, n, n <= 5 ? (shop.far ? 0.5 : 1) : (shop.far ? 1.3 : 0.35)]);
+    }
+    let t2 = cands.reduce((a, c) => a + c[2], 0), y = R() * t2, pick = cands[cands.length - 1];
+    for (const c of cands) { y -= c[2]; if (y <= 0) { pick = c; break; } }
+    const o = { id: uid++, shop, cust: pick[0], trip: pick[1], price: round5((cfg.base + cfg.perStep * pick[1]) * shop.priceMod), life: ri(cfg.lifeMin, cfg.lifeMax) };
+    S.open.push(o);
+    return o;
+  }
+  function tripSteps(shopSeg, custSeg) {     // 從店門口出發（兩個方向都試）到客人家的最少步數
+    return Math.min(de(exitState(shopSeg, 0), custSeg, 0), de(exitState(shopSeg, 0), custSeg, 1), de(exitState(shopSeg, 1), custSeg, 0), de(exitState(shopSeg, 1), custSeg, 1));
+  }
+  const curState = () => S.node * 4 + S.h;    // 停在店門口時，node/h 已是走完這條街的位置
+  function preview(o) {
+    const st = curState(), [lo, hi] = prepRange(o.shop, S.step);
+    let best = 1e9, toShop = 0;
+    if (S.mid && S.mid.seg === o.shop.seg) { best = hi + Math.min(de(st, o.cust, 0), de(st, o.cust, 1)); toShop = 0; }
+    else for (const d of [0, 1]) {
+      const a = de(st, o.shop.seg, d), ex = exitState(o.shop.seg, d);
+      const b = Math.min(de(ex, o.cust, 0), de(ex, o.cust, 1));
+      const t = Math.max(a, hi) + b;
+      if (t < best) { best = t; toShop = a; }
+    }
+    return { toShop, prepLo: lo, prepHi: hi, trip: o.trip, promise: best + cfg.buffer, enough: S.step + best <= cfg.steps };
+  }
+  function canAccept(o) {
+    if (S.over) return { ok: false, why: '收工了' };
+    if (S.hold.length >= cfg.maxHold) return { ok: false, why: `手上已經 ${cfg.maxHold} 單` };
+    return { ok: true };
+  }
+  function accept(id) {
+    const o = S.open.find(x => x.id === id); if (!o) return false;
+    if (!canAccept(o).ok) return false;
+    const pv = preview(o);
+    let prep = ri(o.shop.prep[0], o.shop.prep[1]);
+    if (o.shop.late && S.step >= o.shop.late.after) prep += o.shop.late.add;
+    if (o.shop.extra && R() < o.shop.extra.p) prep += o.shop.extra.add;
+    S.open = S.open.filter(x => x !== o);
+    S.hold.push({ o, picked: false, acceptedAt: S.step, readyAt: S.step + prep, promise: pv.promise });
+    log(`📥 接單：${o.shop.emoji}${o.shop.name} $${o.price}（限時 ${pv.promise} 步）`);
+    emit({ t: 'accept', o });
+    // 正停在這家店門口、而且餐剛好好了
+    if (S.mid && S.mid.seg === o.shop.seg) tryPickup();
+    return true;
+  }
+
+  /* ---------- 時間 ---------- */
+  function tick() {
+    S.step++;
+    for (const o of S.open) o.life--;
+    const gone = S.open.filter(o => o.life <= 0);
+    if (gone.length) { S.gone += gone.length; for (const o of gone) emit({ t: 'gone', o }); }
+    S.open = S.open.filter(o => o.life > 0);
+    if (R() < cfg.spawn) { const o = spawnOrder(); if (o) emit({ t: 'spawn', o }); }
+    if (S.step >= cfg.steps) endDay();
+  }
+  function endDay() {
+    if (S.over) return;
+    S.over = true; S.mid = null;
+    for (const h of S.hold) { S.failed.push(h); log(`❌ 收工時沒送到：${h.o.shop.emoji}${h.o.shop.name}`, 'bad'); }
+    S.hold = [];
+    const rec = { day: S.day, income: S.income, done: S.done.length, failed: S.failed.length, late: S.late, bad: S.bad, waits: S.waits, gone: S.gone, events: Object.assign({}, S.events) };
+    RUN.hist.push(rec); RUN.wallet += S.income;
+    log(`🌙 收工：今天賺 $${S.income}`, 'good');
+    emit({ t: 'dayEnd', rec });
+  }
+
+  /* ---------- 移動 ---------- */
+  function canMove(st, m) { const nh = ((st & 3) + TURN[m] + 4) % 4; return liveSeg(M, st >> 2, nh) >= 0; }
+  function moveState(st, m) { const nh = ((st & 3) + TURN[m] + 4) % 4, sid = liveSeg(M, st >> 2, nh); if (sid < 0) return -1; return otherEnd(M.segs[sid], st >> 2) * 4 + nh; }
+  function move(m) {
+    if (S.over || S.mid) return { ok: false };
+    const nh = (S.h + TURN[m] + 4) % 4, sid = liveSeg(M, S.node, nh);
+    if (sid < 0) return { ok: false };
+    const from = S.node;
+    S.node = otherEnd(M.segs[sid], from); S.h = nh;
+    emit({ t: 'move', seg: sid, from, to: S.node });
+    tick();
+    if (!S.over && R() < 0.07 * cfg.eventMult) { S.events.traffic++; log('🚦 紅燈塞車，多花 1 步', 'bad'); emit({ t: 'traffic' }); tick(); }
+    if (S.over) return { ok: true };
+    // 這條街上：先送餐、再取餐
+    for (const h of S.hold.filter(x => x.picked && x.o.cust === sid)) { deliver(h); if (S.over) return { ok: true }; }
+    if (S.hold.some(x => !x.picked && x.o.shop.seg === sid)) { S.mid = { seg: sid }; tryPickup(); }
+    return { ok: true };
+  }
+  function tryPickup() {
+    if (!S.mid) return;
+    const here = S.hold.filter(x => !x.picked && x.o.shop.seg === S.mid.seg);
+    for (const h of here) if (h.readyAt <= S.step) { h.picked = true; log(`🥡 取餐：${h.o.shop.emoji}${h.o.shop.name}`); emit({ t: 'pick', h }); }
+    const waiting = S.hold.filter(x => !x.picked && x.o.shop.seg === S.mid.seg);
+    if (!waiting.length) { S.mid = null; emit({ t: 'leave' }); }
+    else emit({ t: 'notReady', left: Math.max(...waiting.map(x => x.readyAt - S.step)) });
+  }
+  function wait() {
+    if (!S.mid || S.over) return false;
+    S.waits++; tick();
+    if (!S.over) tryPickup();
+    return true;
+  }
+  function waitUntilReady() { let g = 0; while (S.mid && !S.over && g++ < 50) wait(); return true; }
+  function idle() { if (S.over || S.mid) return false; tick(); return true; }   // 原地等一步（沒單可接時）
+  function leave() { if (!S.mid) return false; S.mid = null; emit({ t: 'leave' }); return true; }
+  function deliver(h) {
+    const sh = h.o.shop;
+    let extra = 0, why = '';
+    if (sh.office && R() < sh.office.p) { extra = ri(sh.office.lo, sh.office.hi); why = 'office'; }
+    else if (R() < 0.08 * cfg.eventMult) { extra = ri(1, 3); why = 'noans'; }
+    if (extra) {
+      S.events[why]++;
+      log(why === 'office' ? `🏢 大樓管理員要登記，等 ${extra} 步` : `📞 客人沒接電話，等 ${extra} 步`, 'bad');
+      emit({ t: why, n: extra });
+      for (let i = 0; i < extra && !S.over; i++) tick();
+      if (S.over) return;
+    }
+    const elapsed = S.step - h.acceptedAt, late = elapsed - h.promise;
+    let bad = false;
+    if (late > 0) { S.late++; bad = R() < Math.min(0.9, late * cfg.lateRate); }
+    const pay = round5(h.o.price * (bad ? 1 - cfg.latePenalty : 1));
+    if (bad) S.bad++;
+    S.income += pay; S.hold = S.hold.filter(x => x !== h);
+    S.done.push({ shop: sh, price: h.o.price, pay, late: Math.max(0, late), bad, steps: elapsed });
+    log(`💰 送達：${sh.emoji}${sh.name} +$${pay}${bad ? `（遲到 ${late} 步被差評）` : late > 0 ? `（遲到 ${late} 步，客人沒計較）` : ''}`, bad ? 'bad' : 'paid');
+    emit({ t: 'paid', pay, bad, late: Math.max(0, late), h });
+  }
+
+  /* ---------- 夜晚：$500 一節，最多兩節；錢可以存；第一晚媽媽桑招待一節 ---------- */
+  function nightOptions() {
+    const free = RUN.day === 1 ? 1 : 0, w = RUN.wallet, c = cfg.nightCost;
+    return [0, 1, 2].map(n => { const cost = Math.max(0, n - free) * c; return { n, cost, ok: n === 0 || cost <= w }; });
+  }
+  function chooseNight(n) {
+    const op = nightOptions()[n]; if (!op || !op.ok) return false;
+    RUN.wallet -= op.cost; RUN.nights.push({ day: RUN.day, n, cost: op.cost, free: RUN.day === 1 });
+    return true;
+  }
+  function runOver() { return RUN.day >= cfg.days && RUN.nights.length >= cfg.days; }
+  function resetRun() { RUN.day = 0; RUN.wallet = 0; RUN.nights = []; RUN.hist = []; S = null; }
+
+  /* ---------- 電腦：一般玩家（調數值用）／自動跑（笨：只接最近、一次一張） ---------- */
+  // 列出手上的單接下來要停的點，找最快的順序（含等出餐），回傳第一站
+  function plan(holds, st, now) {
+    const stops = [];
+    for (const h of holds) { if (!h.picked) stops.push({ k: 'p', h }); stops.push({ k: 'd', h }); }
+    let best = null;
+    const score = (t, late) => t + 4 * late;
+    const rec = (rem, st0, t, late, first) => {
+      if (best && score(t, late) >= best.sc) return;
+      if (!rem.length) { best = { t, late, sc: score(t, late), first }; return; }
+      for (let i = 0; i < rem.length; i++) {
+        const s = rem[i];
+        if (s.k === 'd' && rem.some(r => r.k === 'p' && r.h === s.h)) continue;
+        const seg = s.k === 'p' ? s.h.o.shop.seg : s.h.o.cust;
+        const rest = rem.filter((_, j) => j !== i);
+        if (s.k === 'p' && S.mid && S.mid.seg === seg && st0 === st) {      // 就停在這家店門口
+          rec(rest, st0, Math.max(t, s.h.readyAt - now), late, first || { seg, d: -1, k: 'p', h: s.h, here: true });
+          continue;
+        }
+        for (const d of [0, 1]) {
+          const n = de(st0, seg, d);
+          if (n >= 999) continue;
+          let t2 = t + n, l2 = late;
+          if (s.k === 'p') t2 = Math.max(t2, s.h.readyAt - now);
+          else l2 += Math.max(0, now + t2 - s.h.acceptedAt - s.h.promise);
+          rec(rest, exitState(seg, d), t2, l2, first || { seg, d, k: s.k, h: s.h });
+        }
+      }
+    };
+    rec(stops, st, 0, 0, null);
+    return best;
+  }
+  function pseudoHold(o, now) {
+    const [lo, hi] = prepRange(o.shop, now);
+    return { o, picked: false, readyAt: now + Math.round((lo + hi) / 2), acceptedAt: now, promise: preview(o).promise };
+  }
+  function botDecide(kind) {
+    if (S.over) return null;
+    const st = curState(), now = S.step;
+    if (kind === 'dumb') {
+      if (S.mid) return { a: 'wait' };
+      if (!S.hold.length) {
+        let best = null, bn = 1e9;
+        for (const o of S.open) { const n = Math.min(de(st, o.shop.seg, 0), de(st, o.shop.seg, 1)); if (n < bn) { bn = n; best = o; } }
+        return best ? { a: 'accept', id: best.id } : { a: 'idle' };
+      }
+      const h = S.hold[0], seg = h.picked ? h.o.cust : h.o.shop.seg, be = bestEnter(st, seg);
+      const mv = pathMoves(st, seg, be.d);
+      return mv ? { a: 'move', m: mv[0] } : { a: 'idle' };
+    }
+    // 一般玩家：挑划算的單、順路就多接一張、照最快順序跑
+    if (S.hold.length < cfg.maxHold) {
+      const left = cfg.steps - now;
+      const cur = S.hold.length ? plan(S.hold, st, now) : { t: 0, late: 0 };
+      let best = null, bs = 0;
+      for (const o of S.open) {
+        const ph = pseudoHold(o, now), p = plan(S.hold.concat([ph]), st, now);
+        if (!p || p.t > left) continue;
+        const added = p.t - cur.t;
+        if (S.hold.length && (added > 6 || p.late > cur.late)) continue;   // 順路單：多花的步數少、而且不會害誰遲到
+        if (!S.hold.length && p.late > 0) continue;
+        const sc = o.price / Math.max(2, added + 1.5);
+        if (sc > bs) { bs = sc; best = o; }
+      }
+      if (best && (S.hold.length === 0 || bs >= 10)) return { a: 'accept', id: best.id };
+    }
+    if (!S.hold.length) return { a: 'idle' };
+    const p = plan(S.hold, st, now);
+    if (S.mid) {
+      if (p && p.first && p.first.here) return { a: 'wait' };
+      return { a: 'leave' };
+    }
+    if (!p || !p.first) return { a: 'idle' };
+    const mv = pathMoves(st, p.first.seg, p.first.d);
+    return mv ? { a: 'move', m: mv[0] } : { a: 'idle' };
+  }
+  function idleMove(st) {       // 沒單時往店家多的方向騎（一般玩家），先選前進
+    for (const m of ['F', 'R', 'L']) if (canMove(st, m)) return m;
+    return 'F';
+  }
+  function doAction(act) {
+    if (!act) return false;
+    if (act.a === 'accept') return accept(act.id);
+    if (act.a === 'move' || act.a === 'idle-move') return move(act.m).ok;
+    if (act.a === 'wait') return wait();
+    if (act.a === 'leave') return leave();
+    if (act.a === 'idle') return idle();
+    return false;
+  }
+  function simulateDays(n, kind) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      resetRun(); newDay();
+      let g = 0;
+      while (!S.over && g++ < 2000) { doAction(botDecide(kind)); S.ev.length = 0; }
+      out.push(RUN.hist[RUN.hist.length - 1]);
+    }
+    resetRun();
+    return out;
+  }
+  function simulateRuns(n, kind) {       // 跑 n 輪 10 天，夜晚照「錢夠就去最多節」
+    const out = [];
+    for (let r = 0; r < n; r++) {
+      resetRun();
+      for (let d = 0; d < cfg.days; d++) {
+        newDay(); let g = 0;
+        while (!S.over && g++ < 2000) { doAction(botDecide(kind)); S.ev.length = 0; }
+        const ops = nightOptions(); const pick = ops[2].ok ? 2 : ops[1].ok ? 1 : 0; chooseNight(pick);
+      }
+      out.push({ two: RUN.nights.filter(x => x.n === 2).length, one: RUN.nights.filter(x => x.n === 1).length, zero: RUN.nights.filter(x => x.n === 0).length, wallet: RUN.wallet, income: RUN.hist.reduce((a, h) => a + h.income, 0) });
+    }
+    resetRun();
+    return out;
+  }
+  function queueStates(qs) {       // 預覽：排好的步驟走完會在哪，回傳每一步的狀態（-1 表示走不了）
+    let st = curState(); const out = [st];
+    for (const m of qs) { st = moveState(st, m); if (st < 0) break; out.push(st); }
+    return out;
+  }
+
+  return {
+    get S() { return S; }, RUN, cfg, newDay, accept, canAccept, preview, move, wait, waitUntilReady, leave, idle, canMove, moveState, curState, queueStates,
+    nightOptions, chooseNight, runOver, resetRun, botDecide, doAction, simulateDays, simulateRuns, prepRange, tripSteps, pathMoves, bestEnter,
+  };
+}
+
+G.DLTurn = { Game, DEFAULT_CFG, M, N, SHOPS, BAR_SEG, SHOP_BY_SEG, LIVE, de, exitState, pathMoves, liveSeg, otherEnd, DIRS };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* 跑單人生 — 回合制送餐測試版 UI */
+(function () {
+'use strict';
+const { Game, DEFAULT_CFG, M, N, SHOPS, BAR_SEG, SHOP_BY_SEG, liveSeg, otherEnd } = window.DLTurn;
+const $ = s => document.querySelector(s);
+const money = v => '$' + Math.round(v).toLocaleString('en-US');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const EMO = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
+
+/* ---------- 存檔（只存在這個瀏覽器） ---------- */
+const KEY = 'paodan_turn_v1';
+function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null') || {}; } catch (e) { return {}; } }
+const saved = load();
+let CFG = Object.assign({}, DEFAULT_CFG, saved.cfg || {});
+let RULE_SEEN = !!saved.ruleSeen, AUTO = false;
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ cfg: CFG, ruleSeen: RULE_SEEN })); } catch (e) { /* storage unavailable */ } }
+
+let C = null;
+const UI = { queue: [], sel: null, busy: false, rp: null, speed: 1, dayShown: false };
+const S = () => C.S;
+
+function startRun() { C = Game(CFG); C.newDay(); UI.queue = []; UI.sel = null; UI.dayShown = false; snapRider(); render(); }
+function nextDay() { C.newDay(); UI.queue = []; UI.sel = null; UI.dayShown = false; snapRider(); render(); }
+
+/* ---------- 地圖幾何（畫面用：路口抖一點、街道彎一點） ---------- */
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let DPR = 1, W = 0, H = 0, cell = 0, pad = 0, base = null;
+const R0 = (() => { let a = 4242; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })();
+const JIT = Array.from({ length: N * N }, (_, i) => { const x = i % N, y = Math.floor(i / N); return [x === 0 || x === N - 1 ? 0 : (R0() - 0.5) * 0.24, y === 0 || y === N - 1 ? 0 : (R0() - 0.5) * 0.24]; });
+const BEND = M.segs.map(() => (R0() - 0.5) * 0.36);
+const np = n => [pad + (n % N + JIT[n][0]) * cell, pad + (Math.floor(n / N) + JIT[n][1]) * cell];
+function segCtrl(sid) { const s = M.segs[sid], a = np(s.a), b = np(s.b), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; return [mx - dy / L * BEND[sid] * cell, my + dx / L * BEND[sid] * cell]; }
+function segPoint(sid, t, from) {        // 沿街道的位置；from 是出發的路口
+  const s = M.segs[sid]; let a = np(s.a), b = np(s.b); const c = segCtrl(sid);
+  if (from === s.b) [a, b] = [b, a];
+  const u = 1 - t; return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]];
+}
+const segMid = sid => segPoint(sid, 0.5, M.segs[sid].a);
+function resize() {
+  const st = $('#stage');
+  W = Math.max(200, st.clientWidth || 390); H = Math.max(150, st.clientHeight || W);
+  DPR = Math.min(2.5, window.devicePixelRatio || 1);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  cell = Math.min(W, H) / (N - 1 + 1.5); pad = (W - cell * (N - 1)) / 2;
+  padYv = (H - cell * (N - 1)) / 2;
+  buildBase(); snapRider();
+}
+let padYv = 0;
+const NP = n => { const p = np(n); return [p[0], p[1] - pad + padYv]; };
+function P(sid, t, from) { const p = segPoint(sid, t, from); return [p[0], p[1] - pad + padYv]; }
+function buildBase() {
+  base = document.createElement('canvas'); base.width = cv.width; base.height = cv.height;
+  const b = base.getContext('2d'); b.setTransform(DPR, 0, 0, DPR, 0, 0);
+  b.fillStyle = '#8fa184'; b.fillRect(0, 0, W, H);
+  const R = (() => { let a = 77; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })();
+  for (let y = 0; y < N - 1; y++) for (let x = 0; x < N - 1; x++) {
+    const q = [NP(y * N + x), NP(y * N + x + 1), NP((y + 1) * N + x + 1), NP((y + 1) * N + x)];
+    const center = x >= 2 && x <= 4 && y >= 2 && y <= 4, park = x === 5 && y === 1;
+    b.fillStyle = park ? '#a6cc8c' : center ? '#ecdcc3' : '#e6e1d4';
+    b.beginPath(); q.forEach((p, i) => i ? b.lineTo(p[0], p[1]) : b.moveTo(p[0], p[1])); b.closePath(); b.fill();
+    const at = (u, v) => [q[0][0] + (q[1][0] - q[0][0]) * u + (q[3][0] - q[0][0]) * v, q[0][1] + (q[1][1] - q[0][1]) * u + (q[3][1] - q[0][1]) * v];
+    if (park) { for (let k = 0; k < 5; k++) { const p = at(0.2 + R() * 0.6, 0.2 + R() * 0.6); b.fillStyle = '#6fa35c'; b.beginPath(); b.arc(p[0], p[1], cell * 0.07, 0, 7); b.fill(); } continue; }
+    const cnt = center ? 3 : 2;
+    for (let k = 0; k < cnt; k++) { const p = at(0.18 + R() * 0.45, 0.18 + R() * 0.45), w = cell * (0.16 + R() * 0.12); b.fillStyle = 'rgba(0,0,0,.1)'; b.fillRect(p[0] + 2, p[1] + 2, w, w * 0.9); b.fillStyle = ['#cf8f6a', '#b9b2a4', '#8fa3b6', '#d4b38c'][Math.floor(R() * 4)]; b.fillRect(p[0], p[1], w, w * 0.9); }
+  }
+  b.lineCap = 'round';
+  for (const s of M.segs) {
+    if (M.removed.has(s.id)) continue;
+    const a = NP(s.a), c2 = segCtrl(s.id), e = NP(s.b), c = [c2[0], c2[1] - pad + padYv];
+    b.strokeStyle = '#5d6168'; b.lineWidth = Math.max(5, cell * 0.17); b.beginPath(); b.moveTo(a[0], a[1]); b.quadraticCurveTo(c[0], c[1], e[0], e[1]); b.stroke();
+  }
+  for (let n = 0; n < N * N; n++) { const p = NP(n); b.fillStyle = '#5d6168'; b.beginPath(); b.arc(p[0], p[1], Math.max(3, cell * 0.09), 0, 7); b.fill(); }
+  // 小吃部（故事用的地方）
+  const [bx, by] = P(BAR_SEG, 0.5, M.segs[BAR_SEG].a);
+  b.font = `${Math.round(cell * 0.32)}px ${EMO}`; b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillText('🏮', bx, by - cell * 0.02);
+  b.font = `900 ${Math.max(10, Math.round(cell * 0.16))}px -apple-system,"PingFang TC",sans-serif`; b.fillStyle = '#7a1f1f'; b.fillText('小吃部', bx, by + cell * 0.24);
+}
+
+/* ---------- 主角位置與動畫 ---------- */
+function riderTarget() {
+  const s = S();
+  if (s.mid) { const sid = s.mid.seg, seg = M.segs[sid]; const from = otherEnd(seg, s.node); return P(sid, 0.5, from); }
+  return NP(s.node);
+}
+function snapRider() { if (!C || !S()) return; UI.rp = riderTarget(); UI.rh = S().h; }
+async function animSeg(sid, from, t0, t1, dur) {
+  const start = performance.now();
+  return new Promise(res => {
+    const f = now => { const k = Math.min(1, (now - start) / (dur / UI.speed)); UI.rp = P(sid, t0 + (t1 - t0) * k, from); draw(); if (k < 1) requestAnimationFrame(f); else res(); };
+    requestAnimationFrame(f);
+  });
+}
+
+/* ---------- 畫面 ---------- */
+const lifeCol = l => l > 6 ? ['#2fb35a', 'green'] : l > 2 ? ['#e0443a', 'red'] : ['#8d9096', 'gray'];
+function pin(x, y, emoji, ring, label, r, lw) {
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = ring; ctx.lineWidth = lw || 3; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.font = `${Math.round(r * 1.15)}px ${EMO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(emoji, x, y + 1);
+  if (label) { ctx.font = '900 11px -apple-system,"PingFang TC",sans-serif'; const w = ctx.measureText(label).width + 8; ctx.fillStyle = ring; ctx.beginPath(); ctx.roundRect(x - w / 2, y - r - 16, w, 15, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(label, x, y - r - 8); }
+}
+function pathPts(st, moves) {      // 依步驟畫出路線點
+  const pts = []; let cur = st;
+  for (const m of moves) {
+    const nh = ((cur & 3) + { L: -1, F: 0, R: 1 }[m] + 4) % 4, sid = liveSeg(M, cur >> 2, nh); if (sid < 0) break;
+    for (let k = 0; k <= 8; k++) pts.push(P(sid, k / 8, cur >> 2));
+    cur = otherEnd(M.segs[sid], cur >> 2) * 4 + nh;
+  }
+  return pts;
+}
+function line(pts, col, w, dash) { if (pts.length < 2) return; ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; if (dash) ctx.setLineDash(dash); ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.restore(); }
+function draw() {
+  if (!C) return;
+  const s = S(), r = Math.max(11, cell * 0.21);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.drawImage(base, 0, 0, W, H);
+  // 選中的單：預覽路線
+  const sel = selOrder();
+  if (sel) {
+    const st = C.curState(), be = C.bestEnter(st, sel.shop.seg), mv = s.mid && s.mid.seg === sel.shop.seg ? [] : C.pathMoves(st, sel.shop.seg, be.d) || [];
+    line([UI.rp].concat(pathPts(st, mv)), '#1d2f5e', 3, [5, 6]);
+    const ex = s.mid && s.mid.seg === sel.shop.seg ? st : (be.d === 0 ? M.segs[sel.shop.seg].b * 4 + M.segs[sel.shop.seg].h : M.segs[sel.shop.seg].a * 4 + (M.segs[sel.shop.seg].h + 2) % 4);
+    const be2 = C.bestEnter(ex, sel.cust), mv2 = C.pathMoves(ex, sel.cust, be2.d) || [];
+    line(pathPts(ex, mv2), '#ff7a1a', 5);
+    const [cx, cy] = P(sel.cust, 0.5, M.segs[sel.cust].a); pin(cx, cy, '🏠', '#ff7a1a', '送這裡', r * 0.9);
+  }
+  // 排好的路線
+  if (UI.queue.length) {
+    const st = C.curState(), pts = [UI.rp].concat(pathPts(st, UI.queue)); line(pts, '#2c6bd6', 6);
+    const states = C.queueStates(UI.queue);
+    states.slice(1).forEach((q, i) => { const [x, y] = NP(q >> 2); ctx.fillStyle = '#2c6bd6'; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '900 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(i + 1, x, y + 0.5); });
+  }
+  // 下一步「左／前／右」會走哪條街
+  if (!UI.busy && !s.over) {
+    const states = C.queueStates(UI.queue), end = states[states.length - 1];
+    for (const [m, lab] of [['L', '左'], ['F', '前'], ['R', '右']]) {
+      const nh = ((end & 3) + { L: -1, F: 0, R: 1 }[m] + 4) % 4, sid = liveSeg(M, end >> 2, nh); if (sid < 0) continue;
+      const p = P(sid, 0.64, end >> 2); ctx.fillStyle = 'rgba(31,90,58,.92)'; ctx.beginPath(); ctx.arc(p[0], p[1], 9, 0, 7); ctx.fill();
+      ctx.fillStyle = '#d9ffe6'; ctx.font = '900 12px -apple-system,"PingFang TC",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lab, p[0], p[1] + 0.5);
+    }
+  }
+  // 手上的單：客人家
+  for (const h of s.hold) { const [x, y] = P(h.o.cust, 0.5, M.segs[h.o.cust].a); pin(x, y, '🏠', '#2c6bd6', h.picked ? money(h.o.price) : '待取', r * 0.85); }
+  // 店家
+  const openBy = new Map(s.open.map(o => [o.shop.i, o])), holdBy = new Map(s.hold.filter(h => !h.picked).map(h => [h.o.shop.i, h]));
+  for (const sh of SHOPS) {
+    const [x, y] = P(sh.seg, 0.5, M.segs[sh.seg].a), o = openBy.get(sh.i), hh = holdBy.get(sh.i);
+    if (hh) { const left = hh.readyAt - s.step; pin(x, y, sh.emoji, '#2c6bd6', left > 0 ? `取・還要${left}步` : '取・好了', r, 4); }
+    else if (o) { const [col] = lifeCol(o.life); if (sel === o) { ctx.fillStyle = '#ff7a1a66'; ctx.beginPath(); ctx.arc(x, y, r + 7, 0, 7); ctx.fill(); } pin(x, y, sh.emoji, col, `${money(o.price)}・${o.life}`, r, sel === o ? 4.5 : 3); }
+    else { ctx.globalAlpha = 0.55; pin(x, y, sh.emoji, '#9aa39d', '', r * 0.8, 2); ctx.globalAlpha = 1; }
+  }
+  // 主角
+  const [px, py] = UI.rp || NP(s.node), h = s.h, dv = [[0, -1], [1, 0], [0, 1], [-1, 0]][h];
+  ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.moveTo(px + dv[0] * 23, py + dv[1] * 23); ctx.lineTo(px + dv[0] * 12 - dv[1] * 9, py + dv[1] * 12 + dv[0] * 9); ctx.lineTo(px + dv[0] * 12 + dv[1] * 9, py + dv[1] * 12 - dv[0] * 9); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.arc(px, py, 15, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, py, 12, 0, 7); ctx.fill();
+  ctx.save(); ctx.translate(px, py); if (h === 1) ctx.scale(-1, 1); ctx.font = `16px ${EMO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🛵', 0, 1); ctx.restore();
+  if (s.mid) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px + 14, py - 14, 9, 0, 7); ctx.fill(); ctx.font = `12px ${EMO}`; ctx.fillText('⏳', px + 14, py - 13); }
+}
+function selOrder() { const s = S(); return UI.sel != null ? s.open.find(o => o.id === UI.sel) || null : null; }
+
+function renderHeader() {
+  const s = S(), rem = Math.max(0, CFG.steps - s.step);
+  $('#hDay').textContent = `第 ${s.day}/${CFG.days} 天`;
+  $('#sfill').style.width = (rem / CFG.steps * 100) + '%'; $('#stxt').textContent = `剩 ${rem} 步`; $('#sbar').classList.toggle('low', rem <= 12);
+  $('#hMoney').textContent = money(s.income); $('#hWallet').textContent = `存款 ${money(C.RUN.wallet)}`;
+  $('#mfill').style.width = Math.min(100, s.income / 10) + '%'; $('.mbar').classList.toggle('hit', s.income >= 1000);
+  const a = $('#bAuto'); a.classList.toggle('on', AUTO); a.textContent = AUTO ? '🤖 自動跑中' : '🤖 自動跑';
+}
+function renderChips() {
+  const s = S(), st = C.curState();
+  const list = s.open.map(o => ({ o, d: Math.min(window.DLTurn.de(st, o.shop.seg, 0), window.DLTurn.de(st, o.shop.seg, 1)) })).sort((a, b) => a.d - b.d);
+  $('#chips').innerHTML = list.length ? list.map(({ o, d }) => `<button class="chip ${lifeCol(o.life)[1]} ${UI.sel === o.id ? 'sel' : ''}" data-o="${o.id}">${o.shop.emoji}<span class="p">${money(o.price)}</span><span class="l">${d}步遠・剩${o.life}</span></button>`).join('')
+    : '<span class="chip none">現在沒有單，往前騎或原地等一下</span>';
+}
+function renderCard() {
+  const s = S(), card = $('#card'), o = selOrder();
+  if (o) {
+    const pv = C.preview(o), c = C.canAccept(o);
+    card.innerHTML = `<div class="c1">${o.shop.emoji} ${esc(o.shop.name)}<span class="p">${money(o.price)}</span></div>
+      <div class="tags">${o.shop.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+      <div class="c2">送 <b>${o.trip}</b> 步・騎過去 <b>${pv.toShop}</b> 步・出餐 <b>${pv.prepLo === pv.prepHi ? pv.prepLo : pv.prepLo + '～' + pv.prepHi}</b> 步・限時 <b>${pv.promise}</b> 步</div>
+      ${pv.enough ? '' : '<div class="c2 warn">⚠ 收工前可能送不完，沒送到拿不到錢</div>'}
+      <div class="c3"><div class="life" style="color:${lifeCol(o.life)[0]}">再 ${o.life} 步會被別人接走</div>
+      ${c.ok ? '<button class="acc" data-act="acc">接單</button>' : `<button class="acc" disabled>${esc(c.why)}</button>`}</div>`;
+  } else if (s.hold.length) {
+    const rows = s.hold.map((h, i) => {
+      const used = s.step - h.acceptedAt, left = h.promise - used, ready = h.readyAt - s.step;
+      return `<div class="hold"><span>${'①②'[i]} ${h.o.shop.emoji} ${esc(h.o.shop.name)} ${money(h.o.price)}</span><span class="r">${h.picked ? '已取餐，送去 🏠' : ready > 0 ? `出餐還要 ${ready} 步` : '餐好了，去拿'}・${left >= 0 ? `限時剩 ${left} 步` : `<b style="color:#ff8a8a">已遲到 ${-left} 步</b>`}</span></div>`;
+    }).join('');
+    const stop = s.mid ? (() => { const sh = SHOP_BY_SEG.get(s.mid.seg), w = s.hold.filter(h => !h.picked && h.o.shop.seg === s.mid.seg); return `<div class="stop">⏳ 停在 ${sh.emoji}${esc(sh.name)} 門口：餐還沒好，還要 ${Math.max(...w.map(h => h.readyAt - s.step))} 步</div>`; })() : '';
+    card.innerHTML = `<div class="c1">🛵 手上 ${s.hold.length}/${CFG.maxHold} 單</div>${rows}${stop}<div class="c2">${s.hold.length < CFG.maxHold ? '點上面的單可以再接一張順路的。' : ''}</div>`;
+  } else {
+    card.innerHTML = `<div class="c1">🛵 空車中</div><div class="c2">點上面的單或地圖上的店家，看送哪裡、要等多久、限時幾步，再決定接哪張。</div><div class="c2">地圖上綠色的「左、前、右」是按下按鈕會走的街。不能迴轉。</div>`;
+  }
+}
+function renderCtrl() {
+  const s = S(), dis = UI.busy || s.over || AUTO;
+  const states = C.queueStates(UI.queue), end = states[states.length - 1];
+  const can = m => !dis && UI.queue.length < 20 && liveSeg(M, end >> 2, ((end & 3) + { L: -1, F: 0, R: 1 }[m] + 4) % 4) >= 0;
+  const dirs = `<div class="dirs"><button class="dir" data-m="L" ${can('L') ? '' : 'disabled'}><span>↰</span>左轉</button><button class="dir" data-m="F" ${can('F') ? '' : 'disabled'}><span>↑</span>前進</button><button class="dir" data-m="R" ${can('R') ? '' : 'disabled'}><span>↱</span>右轉</button></div>`;
+  let row;
+  if (s.mid) row = `<div class="stopbox"><button class="btn" data-act="wait" ${dis ? 'disabled' : ''}>等一步</button><button class="btn" data-act="waitAll" ${dis ? 'disabled' : ''}>等到好</button><button class="btn pri" data-act="go" ${dis ? 'disabled' : ''}>先走${UI.queue.length ? `（${UI.queue.length} 步）` : ''}</button></div>`;
+  else row = `<div class="row2"><button class="btn" data-act="undo" ${dis || !UI.queue.length ? 'disabled' : ''}>⌫ 退一步</button><button class="btn" data-act="idle" ${dis || UI.queue.length ? 'disabled' : ''}>原地等</button><button class="btn pri" data-act="go" ${dis || !UI.queue.length ? 'disabled' : ''}>▶ 確認${UI.queue.length ? `（${UI.queue.length} 步）` : ''}</button></div>`;
+  $('#ctrl').innerHTML = dirs + row;
+}
+function render() { if (!C) return; renderHeader(); renderChips(); renderCard(); renderCtrl(); draw(); }
+
+/* ---------- 提示 ---------- */
+function toast(msg, kind) { const d = document.createElement('div'); d.textContent = msg; if (kind) d.className = kind; const box = $('#toasts'); box.prepend(d); while (box.children.length > 3) box.lastChild.remove(); setTimeout(() => d.remove(), 2200); }
+
+/* ---------- 執行：把核心的事件演出來 ---------- */
+async function playEvents() {
+  const s = S(); const evs = s.ev.splice(0);
+  for (let i = 0; i < evs.length; i++) {
+    const e = evs[i];
+    if (e.t === 'move') {
+      // 這條街上有要停的點：先騎到一半
+      let j = i + 1, stopHere = false, notReady = false;
+      while (j < evs.length && evs[j].t !== 'move') { if (['pick', 'paid', 'notReady', 'office', 'noans'].includes(evs[j].t)) stopHere = true; if (evs[j].t === 'notReady') notReady = true; j++; }
+      UI.rh = S().h;
+      if (stopHere) {
+        await animSeg(e.seg, e.from, 0, 0.5, 170);
+        for (let k = i + 1; k < j; k++) await show(evs[k]);
+        i = j - 1;
+        if (!notReady && !S().mid) await animSeg(e.seg, e.from, 0.5, 1, 140);
+        else UI.lastSeg = { seg: e.seg, from: e.from };
+      } else await animSeg(e.seg, e.from, 0, 1, 220);
+    } else if (e.t === 'leave' && UI.lastSeg && !S().mid) { await show(e); await animSeg(UI.lastSeg.seg, UI.lastSeg.from, 0.5, 1, 140); UI.lastSeg = null; }
+    else await show(e);
+  }
+  snapRider(); render();
+}
+async function show(e) {
+  if (e.t === 'traffic') { toast('🚦 紅燈塞車，多花 1 步', 'bad'); await sleep(220 / UI.speed); }
+  else if (e.t === 'pick') toast(`🥡 取餐：${e.h.o.shop.emoji}${e.h.o.shop.name}`, 'good');
+  else if (e.t === 'notReady') toast(`⏳ 餐還沒好，還要 ${e.left} 步`, 'bad');
+  else if (e.t === 'office') { toast(`🏢 大樓管理員要登記，等 ${e.n} 步`, 'bad'); await sleep(260 / UI.speed); }
+  else if (e.t === 'noans') { toast(`📞 客人沒接電話，等 ${e.n} 步`, 'bad'); await sleep(260 / UI.speed); }
+  else if (e.t === 'paid') toast(e.bad ? `😡 遲到 ${e.late} 步被差評：+${money(e.pay)}（扣三成）` : `💰 送達 +${money(e.pay)}${e.late ? `（遲到 ${e.late} 步，客人沒計較）` : ''}`, e.bad ? 'bad' : 'good');
+  else if (e.t === 'gone' && UI.sel === e.o.id) { toast('這張單被別人接走了', 'bad'); UI.sel = null; }
+  else if (e.t === 'dayEnd') { /* 演完再跳結算 */ }
+  render();
+}
+async function runQueue() {
+  if (UI.busy) return; UI.busy = true; renderCtrl();
+  while (UI.queue.length && !S().over && !S().mid) {
+    const m = UI.queue.shift(); const r = C.move(m);
+    if (!r.ok) { UI.queue = []; break; }
+    await playEvents();
+  }
+  UI.busy = false; render(); checkDayEnd();
+}
+async function act(fn) { if (UI.busy) return; UI.busy = true; renderCtrl(); fn(); await playEvents(); UI.busy = false; render(); checkDayEnd(); }
+function checkDayEnd() { if (S().over && !UI.dayShown) { UI.dayShown = true; AUTO = false; setTimeout(showDayEnd, 350); } }
+
+/* ---------- 自動跑（故意做笨：只接最近的單、一次一張） ---------- */
+async function autoLoop() {
+  while (AUTO && C && !S().over) {
+    if (!$('#modal').hidden || UI.busy) { await sleep(200); continue; }
+    const a = C.botDecide('dumb'); if (!a) break;
+    if (a.a === 'accept') { const o = S().open.find(x => x.id === a.id); C.accept(a.id); if (o) toast(`🤖 接了最近的單：${o.shop.emoji}${o.shop.name}`); render(); await sleep(350 / UI.speed); continue; }
+    UI.busy = true; C.doAction(a); await playEvents(); UI.busy = false; render();
+    if (a.a === 'idle' || a.a === 'wait') await sleep(160 / UI.speed);
+  }
+  render(); checkDayEnd();
+}
+
+/* ---------- 輸入 ---------- */
+$('#ctrl').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.m) { UI.queue.push(b.dataset.m); render(); return; }
+  const a = b.dataset.act;
+  if (a === 'undo') { UI.queue.pop(); render(); }
+  else if (a === 'go') { if (S().mid) { C.leave(); playEvents().then(runQueue); } else runQueue(); }
+  else if (a === 'idle') act(() => C.idle());
+  else if (a === 'wait') act(() => C.wait());
+  else if (a === 'waitAll') act(() => C.waitUntilReady());
+});
+$('#chips').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; UI.sel = UI.sel === +b.dataset.o ? null : +b.dataset.o; render(); });
+$('#card').addEventListener('click', e => {
+  const b = e.target.closest('[data-act="acc"]'); if (!b || UI.busy) return;
+  const o = selOrder(); if (o && C.accept(o.id)) { toast(`📥 接單：${o.shop.emoji}${o.shop.name}`, 'good'); UI.sel = null; act(() => { }); }
+});
+cv.addEventListener('click', e => {
+  const rc = cv.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top;
+  let best = null, bd = 30 * 30;
+  for (const o of S().open) { const [px, py] = P(o.shop.seg, 0.5, M.segs[o.shop.seg].a), d = (px - x) ** 2 + (py - y) ** 2; if (d < bd) { bd = d; best = o; } }
+  UI.sel = best ? best.id : null; render();
+});
+$('#bAuto').addEventListener('click', () => { if (S().over) return; AUTO = !AUTO; UI.queue = []; render(); toast(AUTO ? '自動跑：只會接最近的單、一次一張' : '自動跑關閉'); if (AUTO) autoLoop(); });
+
+/* ---------- 視窗 ---------- */
+function modal(html) { $('#mbox').innerHTML = html; $('#modal').hidden = false; $('#mbox').scrollTop = 0; }
+function closeModal() { $('#modal').hidden = true; $('#mbox').innerHTML = ''; }
+$('#modal').addEventListener('click', e => {         // 點旁邊的暗處：規則、設定可以直接關掉
+  if (e.target.id !== 'modal') return;
+  if ($('#mbox').querySelector('[data-m="rulesOk"]')) { RULE_SEEN = true; save(); closeModal(); }
+  else if ($('#mbox').querySelector('[data-m="saveCfg"]')) closeModal();
+});
+$('#mbox').addEventListener('click', e => {
+  const b = e.target.closest('[data-m]'); if (!b || b.disabled) return;
+  const m = b.dataset.m;
+  if (m === 'close') closeModal();
+  else if (m.startsWith('night')) { C.chooseNight(+m.slice(5)); closeModal(); if (C.runOver()) showFinal(); else nextDay(); }
+  else if (m === 'again') { closeModal(); startRun(); }
+  else if (m === 'rulesOk') { RULE_SEEN = true; save(); closeModal(); }
+  else if (m === 'saveCfg') { CFG = readSettings(); save(); closeModal(); startRun(); }
+  else if (m === 'defaults') { CFG = Object.assign({}, DEFAULT_CFG); save(); showSettings(); }
+  else if (m === 'simN') runSim('normal'); else if (m === 'simD') runSim('dumb'); else if (m === 'simR') runSimRuns();
+});
+function showDayEnd() {
+  const s = S(), r = C.RUN, rec = r.hist[r.hist.length - 1], ops = C.nightOptions();
+  const ev = rec.events, evTxt = [['traffic', '塞車'], ['noans', '沒接電話'], ['office', '大樓登記']].filter(([k]) => ev[k]).map(([k, n]) => `${n} ${ev[k]}`).join('、') || '沒有';
+  const lab = ['不去', '一節', '兩節'];
+  modal(`<div class="mhead"><h3>🌙 第 ${s.day} 天收工：${money(s.income)}</h3></div>
+    <p class="note">${r.day === 1 ? '第一晚媽媽桑招待一節（被拉進去的那晚）。' : `今晚去小吃部嗎？一節 ${money(CFG.nightCost)}，最多兩節，剩下的錢會存起來。`}錢包（存款＋今天）：<b>${money(r.wallet)}</b></p>
+    <div class="nights">${ops.map(o => `<button class="night ${o.n === 2 ? 'two' : ''}" data-m="night${o.n}" ${o.ok ? '' : 'disabled'}>${lab[o.n]}<small>${o.n === 0 ? '回家睡覺' : o.cost ? money(o.cost) : '招待'}</small></button>`).join('')}</div>
+    <h3 style="font-size:15px;margin-top:14px">今天的成績</h3>
+    <div class="row"><span>送達</span><span>${s.done.length} 單・平均 ${money(s.done.length ? s.income / s.done.length : 0)}</span></div>
+    <div class="row"><span>遲到／被差評</span><span>${s.late} 單／${s.bad} 單</span></div>
+    <div class="row"><span>在店門口等</span><span>${s.waits} 步</span></div>
+    <div class="row"><span>事件</span><span>${evTxt}</span></div>
+    ${s.failed.map(h => `<div class="row" style="color:#ff9d9d"><span>❌ ${h.o.shop.emoji}${esc(h.o.shop.name)}（收工前沒送到）</span><span>$0</span></div>`).join('')}
+    `);
+}
+function showFinal() {
+  const r = C.RUN, two = r.nights.filter(n => n.n === 2).length, one = r.nights.filter(n => n.n === 1).length, zero = r.nights.filter(n => n.n === 0).length;
+  const tot = r.hist.reduce((a, h) => a + h.income, 0);
+  modal(`<div class="mhead"><h3>🏁 ${CFG.days} 天結束</h3><button class="btn pri" data-m="again">再玩一次</button></div><div class="row"><span>兩節的晚上</span><span>${two} 晚</span></div><div class="row"><span>一節的晚上</span><span>${one} 晚</span></div><div class="row"><span>沒去的晚上</span><span>${zero} 晚</span></div>
+    <div class="row"><span>10 天總收入</span><span>${money(tot)}</span></div><div class="row"><span>剩下的存款</span><span>${money(r.wallet)}</span></div>
+    <div class="row"><span>平均每天</span><span>${money(tot / r.hist.length)}</span></div><div class="row"><span>過 $1000 的天數</span><span>${r.hist.filter(h => h.income >= 1000).length} 天</span></div>
+    <p class="note">劇情、親密度和結局還沒放進來，這版只驗證白天玩法和錢夠不夠。</p>`);
+}
+function showRules() {
+  modal(`<div class="mhead"><h3>📖 怎麼玩</h3><button class="btn pri" data-m="rulesOk">開始 ▶</button></div><ol>
+<li>一天 ${CFG.steps} 步，騎一條街算一步，在門口等也算一步。上面的藍色條是剩下的步數。</li>
+<li>點上面的單（或地圖上的店家）：會畫出騎過去的虛線、送餐路線（橘色）和客人家，下面顯示送幾步、出餐要幾步、限時幾步、再幾步會被別人接走。</li>
+<li>接單後用「左轉、前進、右轉」排路線，方向是照你機車現在面對的方向算，地圖上綠色的「左、前、右」就是會走的街。排好按確認，主角照著騎。不能迴轉。</li>
+<li>騎到要取餐的店會停下來：餐好了直接拿走；還沒好可以「等一步」「等到好」，或「先走」晚點再繞回來。騎到客人家自動送達。</li>
+<li>手上最多 ${CFG.maxHold} 單，有一張時可以再接一張順路的。</li>
+<li>超過限時才送到：每晚一步，差評機率加 ${Math.round(CFG.lateRate * 100)}%，被差評那單扣 ${Math.round(CFG.latePenalty * 100)}%。偶爾會塞車、客人沒接電話、大樓管理員要登記。</li>
+<li>每家店有個性：有的快、有的慢、有的不穩定，點單時看得到。收工時還沒送到的單拿不到錢。</li>
+<li>收工後選晚上去小吃部：一節 ${money(CFG.nightCost)}、最多兩節，錢可以存；第一晚媽媽桑招待一節。玩 ${CFG.days} 天。</li>
+<li>「🤖 自動跑」只會接最近的單、一次一張，比自己跑賺得少。</li></ol>`);
+}
+const FIELDS = [
+  ['steps', '一天幾步', 'fix', 20, 300, 1], ['maxHold', '手上最多幾單', 'fix', 1, 3, 1], ['nightCost', '一節多少錢', 'fix', 100, 3000, 50], ['days', '玩幾天', 'fix', 1, 30, 1],
+  ['base', '每單底價（$）', 'sug', 0, 500, 1], ['perStep', '送餐每一步加價（$）', 'sug', 0, 200, 1], ['maxOpen', '地圖上最多幾張單', 'sug', 1, 9, 1],
+  ['spawn', '每一步冒新單的機率', 'sug', 0, 1, 0.05], ['lifeMin', '單最短留幾步', 'sug', 1, 60, 1], ['lifeMax', '單最長留幾步', 'sug', 1, 60, 1],
+  ['buffer', '限時多給幾步緩衝', 'sug', 0, 20, 1], ['lateRate', '每遲到一步差評機率', 'fix', 0, 1, 0.05], ['latePenalty', '差評扣幾成（0.3 = 三成）', 'fix', 0, 1, 0.05], ['eventMult', '事件頻率倍率（0 = 關掉）', 'sug', 0, 5, 0.5],
+];
+function showSettings() {
+  modal(`<div class="mhead"><h3>⚙ 測試設定</h3><button class="btn pri" data-m="saveCfg">套用</button><button class="x" data-m="close" aria-label="關閉">✕</button></div><p class="note"><span class="tg fix">定案</span> 已經講好的、<span class="tg sug">建議</span> 我先訂的數字。套用後重新開始 ${CFG.days} 天。</p>
+    <div class="set">${FIELDS.map(([k, l, t, mn, mx, st]) => `<label>${l}<span class="tg ${t}">${t === 'fix' ? '定案' : '建議'}</span></label><input type="number" id="f_${k}" min="${mn}" max="${mx}" step="${st}" value="${CFG[k]}">`).join('')}</div>
+    <h3 style="font-size:15px">自動模擬</h3><p class="note">「一般玩家」會挑划算的單、順路就多接一張、不讓單遲到；「自動跑」就是上面那個笨的。</p>
+    <div id="simOut"></div>
+    <div class="btnrow"><button class="btn" data-m="simN">一般玩家 100 天</button><button class="btn" data-m="simD">自動跑 100 天</button></div>
+    <div class="btnrow"><button class="btn" data-m="simR">一般玩家玩 100 次 10 天</button></div>
+    <div class="btnrow"><button class="btn" data-m="defaults">恢復預設</button></div>`);
+}
+function readSettings() {
+  const c = Object.assign({}, CFG);
+  for (const [k, , , mn, mx] of FIELDS) { const v = +$('#f_' + k).value; if (Number.isFinite(v)) c[k] = Math.max(mn, Math.min(mx, v)); }
+  for (const k of ['steps', 'maxHold', 'days', 'maxOpen', 'lifeMin', 'lifeMax', 'buffer']) c[k] = Math.round(c[k]);
+  if (c.lifeMax < c.lifeMin) c.lifeMax = c.lifeMin;
+  return c;
+}
+const avgOf = (l, k) => l.length ? l.reduce((a, x) => a + (x[k] || 0), 0) / l.length : 0;
+function runSim(kind) {
+  const out = $('#simOut'); out.innerHTML = '<p class="note">模擬中…</p>';
+  setTimeout(() => {
+    const cfg = readSettings(), r = Game(cfg).simulateDays(100, kind);
+    const inc = r.map(x => x.income).sort((a, b) => a - b), n = inc.length, avg = inc.reduce((a, b) => a + b, 0) / n, done = avgOf(r, 'done');
+    const step = 100, lo = Math.floor(inc[0] / step) * step, hi = Math.ceil((inc[n - 1] + 1) / step) * step;
+    const bins = []; for (let v = lo; v < hi; v += step) bins.push([v, inc.filter(x => x >= v && x < v + step).length]);
+    const bm = Math.max(...bins.map(b => b[1]));
+    out.innerHTML = `<p class="note"><b>${kind === 'normal' ? '一般玩家' : '自動跑'}</b>，100 天：</p>
+      <div class="row"><span>平均每天</span><span>${money(avg)}</span></div>
+      <div class="row"><span>最低／中位數／最高</span><span>${money(inc[0])} ／ ${money(inc[n >> 1])} ／ ${money(inc[n - 1])}</span></div>
+      <div class="row"><span>達 $1000 ／ 達 $500</span><span>${inc.filter(x => x >= 1000).length}% ／ ${inc.filter(x => x >= 500).length}%</span></div>
+      <div class="row"><span>每天送達／平均每單</span><span>${done.toFixed(1)} 單 ／ ${money(avg / Math.max(1, done))}</span></div>
+      <div class="row"><span>每天遲到／差評／沒送完</span><span>${avgOf(r, 'late').toFixed(1)} ／ ${avgOf(r, 'bad').toFixed(1)} ／ ${avgOf(r, 'failed').toFixed(1)}</span></div>
+      <div class="row"><span>每天在店門口等</span><span>${avgOf(r, 'waits').toFixed(1)} 步</span></div>
+      <div class="bars">${bins.map(b => `<i class="${b[0] + step <= 1000 ? 'lo' : ''}" style="height:${b[1] / bm * 100}%" title="${money(b[0])}–${money(b[0] + step)}：${b[1]} 天"></i>`).join('')}</div>
+      <p class="note">每格 $${step}：${money(lo)} → ${money(hi)}；灰色是不到 $1000 的天。</p>`;
+  }, 30);
+}
+function runSimRuns() {
+  const out = $('#simOut'); out.innerHTML = '<p class="note">模擬中…</p>';
+  setTimeout(() => {
+    const cfg = readSettings(), r = Game(cfg).simulateRuns(100, 'normal');
+    out.innerHTML = `<p class="note"><b>一般玩家</b>玩 100 次 ${cfg.days} 天（晚上錢夠就去最多節）：</p>
+      <div class="row"><span>平均兩節／一節／沒去</span><span>${avgOf(r, 'two').toFixed(1)} ／ ${avgOf(r, 'one').toFixed(1)} ／ ${avgOf(r, 'zero').toFixed(1)} 晚</span></div>
+      <div class="row"><span>每晚都兩節的比例</span><span>${r.filter(x => x.two === cfg.days).length}%</span></div>
+      <div class="row"><span>平均總收入／剩下存款</span><span>${money(avgOf(r, 'income'))} ／ ${money(avgOf(r, 'wallet'))}</span></div>`;
+  }, 30);
+}
+$('#bSet').addEventListener('click', showSettings);
+$('#bRule').addEventListener('click', showRules);
+window.addEventListener('resize', () => { resize(); render(); });
+if (window.ResizeObserver) new ResizeObserver(() => { resize(); draw(); }).observe($('#stage'));
+
+resize(); startRun(); resize(); render();
+if (!RULE_SEEN) showRules();
+window.__T = { get C() { return C; }, UI, setSpeed(f) { UI.speed = f; }, P, M, shopXY(sid) { return P(sid, 0.5, M.segs[sid].a); }, isBusy: () => UI.busy };
+})();
+</script>
+</body>
+</html>
